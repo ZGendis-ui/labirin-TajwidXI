@@ -1,0 +1,592 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Gim Tajwid: Nun Mati & Tanwin (v2)</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Amiri:wght@700&family=Poppins:wght@400;600;700&family=Share+Tech+Mono&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            height: 100vh;
+            height: 100dvh; /* Mengikuti tinggi viewport dinamis gadget */
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        #game-container {
+            width: 100%;
+            max-width: 480px; /* Standar proporsi mobile */
+            height: 100vh;
+            height: 100dvh;
+            background: #f4f7f6;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.3);
+        }
+
+        /* Header UI */
+        #ui-header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 12px 18px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(5px);
+            z-index: 10;
+            font-weight: bold;
+            font-size: 0.95rem;
+            color: #333;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+
+        #timer-box {
+            font-family: 'Share Tech Mono', monospace;
+            background: #1e272e;
+            color: #ff3838;
+            padding: 2px 8px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            letter-spacing: 1px;
+            box-shadow: 0 0 6px rgba(255, 56, 56, 0.3);
+        }
+
+        /* Area Jatuh Item */
+        #play-area {
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+
+        .falling-item {
+            position: absolute;
+            font-family: 'Amiri', serif;
+            font-size: 1.7rem;
+            background: #ffffff;
+            padding: 6px 16px;
+            border-radius: 25px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            cursor: grab;
+            touch-action: none;
+            color: #2c3e50;
+            border: 3px solid #3498db;
+            transition: transform 0.1s ease;
+            direction: rtl;
+            white-space: nowrap;
+            z-index: 6;
+        }
+
+        .falling-item:active {
+            cursor: grabbing;
+            transform: scale(1.1);
+        }
+
+        /* Portal Hukum Tajwid (5 Portal) */
+        #portals-container {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px 6px;
+            background: rgba(0,0,0,0.15);
+            z-index: 5;
+        }
+
+        .portal {
+            flex: 1 1 30%;
+            min-width: 85px;
+            color: white;
+            padding: 10px 4px;
+            text-align: center;
+            border-radius: 10px;
+            font-weight: 700;
+            font-size: 0.8rem;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.15);
+            transition: background 0.2s, transform 0.1s;
+        }
+
+        .portal[data-type="izhar"] { background: #e67e22; }
+        .portal[data-type="idgham_bighunnah"] { background: #2980b9; }
+        .portal[data-type="idgham_bilaghunnah"] { background: #8e44ad; }
+        .portal[data-type="ikhfa"] { background: #16a085; }
+        .portal[data-type="iqlab"] { background: #d35400; }
+
+        .portal.drag-over {
+            transform: scale(1.08);
+            filter: brightness(1.25);
+        }
+
+        /* Overlay Game Over / Start */
+        .overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.88);
+            color: white;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 20;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .overlay h1 { margin-bottom: 8px; font-size: 1.8rem; color: #f1c40f; }
+        .overlay p { margin-bottom: 15px; font-size: 0.88rem; color: #ecf0f1; line-height: 1.4; }
+        
+        .form-group {
+            width: 100%;
+            max-width: 270px;
+            margin-bottom: 12px;
+            text-align: left;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.8rem;
+            margin-bottom: 4px;
+            color: #f1c40f;
+            font-weight: bold;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 8px 12px;
+            border-radius: 8px;
+            border: 2px solid #3498db;
+            font-family: 'Poppins', sans-serif;
+            font-size: 0.9rem;
+            outline: none;
+            background: #ffffff;
+            color: #333;
+        }
+
+        .btn-container {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .btn {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 10px 22px;
+            font-size: 0.95rem;
+            font-weight: bold;
+            border-radius: 25px;
+            cursor: pointer;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.3);
+            transition: 0.2s;
+        }
+
+        .btn-submit { background: #e67e22; }
+        .btn-submit:hover { background: #d35400; }
+        .btn:hover { transform: scale(1.05); }
+
+        /* Penyesuaian Responsif untuk Layar Kecil (Mobile) */
+        @media (max-width: 360px) {
+            .falling-item { font-size: 1.4rem; padding: 4px 12px; }
+            .portal { font-size: 0.72rem; padding: 8px 2px; min-width: 75px; }
+            .overlay h1 { font-size: 1.5rem; }
+            #ui-header { font-size: 0.85rem; padding: 10px 12px; }
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <div id="ui-header">
+        <div>Skor: <span id="score">0</span></div>
+        <div id="timer-box">⏱️ <span id="timer-display">00:00:00</span></div>
+        <div>Nyawa: <span id="lives">❤️❤️❤️</span></div>
+    </div>
+
+    <div id="play-area"></div>
+
+    <div id="portals-container">
+        <div class="portal" data-type="izhar">Izhar</div>
+        <div class="portal" data-type="idgham_bighunnah">Idgham Bighunnah</div>
+        <div class="portal" data-type="idgham_bilaghunnah">Idgham Bilaghunnah</div>
+        <div class="portal" data-type="ikhfa">Ikhfa</div>
+        <div class="portal" data-type="iqlab">Iqlab</div>
+    </div>
+
+    <!-- Start Overlay -->
+    <div id="start-screen" class="overlay">
+        <h1>Tangkas Tajwid v2</h1>
+        <p>Geser (Drag/Swipe) potongan ayat Nun Mati & Tanwin ke portal hukum yang tepat (QS. Al-Baqarah 155-156 & QS. Ibrahim 9)!</p>
+
+        <div class="form-group">
+            <label for="player-name">Nama Lengkap:</label>
+            <input type="text" id="player-name" class="form-input" placeholder="Masukkan Nama Lengkap..." autocomplete="off">
+        </div>
+
+        <div class="form-group">
+            <label for="player-class">Kelas:</label>
+            <select id="player-class" class="form-input">
+                <option value="" disabled selected>-- Pilih Kelas --</option>
+                <option value="XI-J">XI-J</option>
+                <option value="XI-K">XI-K</option>
+            </select>
+        </div>
+
+        <button class="btn" onclick="validateAndStart()">Mulai Main</button>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="game-over-screen" class="overlay" style="display: none;">
+        <h1>Permainan Selesai</h1>
+
+        <div style="background: rgba(255,255,255,0.1); padding: 12px 18px; border-radius: 10px; margin-bottom: 12px; width: 100%; max-width: 270px; text-align: left;">
+            <p style="margin: 4px 0;"><strong>Nama:</strong> <span id="summary-name" style="color:#f1c40f;">-</span></p>
+            <p style="margin: 4px 0;"><strong>Kelas:</strong> <span id="summary-class" style="color:#f1c40f;">-</span></p>
+            <p style="margin: 4px 0;"><strong>Waktu Pengerjaan:</strong> <span id="summary-time" style="color:#3498db; font-family: monospace;">00:00:00</span></p>
+            <p style="margin: 4px 0; font-size: 1.1rem;"><strong>Skor Akhir:</strong> <span id="final-score" style="color:#2ecc71; font-weight:bold;">0</span></p>
+        </div>
+
+        <div class="btn-container">
+            <button class="btn" onclick="startGame()">Coba Lagi</button>
+            <button class="btn btn-submit" onclick="submitScore()">Kirim Nilai</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Bank Soal Tajwid (Nun Mati / Tanwin)
+    const tajwidQuestions = [
+        // --- QS. Al-Baqarah / 2: 155-156 ---
+        { text: "بِشَيْءٍ مِّنَ", type: "idgham_bighunnah" },   // Al-Baqarah: 155 (Tanwin + Mim)
+        { text: "وَنَقْصٍ مِّنَ", type: "idgham_bighunnah" },   // Al-Baqarah: 155 (Tanwin + Mim)
+        { text: "وَالْأَنفُسِ", type: "ikhfa" },              // Al-Baqarah: 155 (Nun sukun + Fa)
+        { text: "مُصِيبَةٌ قَالُوا", type: "ikhfa" },         // Al-Baqarah: 156 (Tanwin + Qaf)
+
+        // --- QS. Ibrahim / 14: 9 ---
+        { text: "مِن قَبْلِكُمْ", type: "ikhfa" },               // Ibrahim: 9 (Nun sukun + Qaf)
+        { text: "نُوحٍ وَعَادٍ", type: "idgham_bighunnah" },   // Ibrahim: 9 (Tanwin + Wau)
+        { text: "وَعَادٍ وَثَمُودَ", type: "idgham_bighunnah" },// Ibrahim: 9 (Tanwin + Wau)
+        { text: "مِن بَعْدِهِمْ", type: "iqlab" },            // Ibrahim: 9 (Nun sukun + Ba)
+        { text: "شَكٍّ مِّمَّا", type: "idgham_bighunnah" },    // Ibrahim: 9 (Tanwin + Mim)
+
+        // --- Soal Tambahan Izhar ---
+        { text: "مَنْ آمَنَ", type: "izhar" },
+        { text: "مِنْ حَكِيمٍ", type: "izhar" },
+        { text: "كُفُوًا أَحَدٌ", type: "izhar" },
+        { text: "عَلِيمٌ حَكِيمٌ", type: "izhar" },
+        { text: "مِنْ خَوْفٍ", type: "izhar" },
+
+        // --- Soal Tambahan Idgham Bighunnah ---
+        { text: "مَنْ يَقُولُ", type: "idgham_bighunnah" },
+        { text: "مِنْ وَرَائِهِمْ", type: "idgham_bighunnah" },
+
+        // --- Soal Idgham Bilaghunnah ---
+        { text: "مِنْ رَبِّهِمْ", type: "idgham_bilaghunnah" },
+        { text: "مِنْ لَدُنْهُ", type: "idgham_bilaghunnah" },
+        { text: "غَفُورٌ رَحِيمٌ", type: "idgham_bilaghunnah" },
+        { text: "هُدًى لِلْمُتَّقِينَ", type: "idgham_bilaghunnah" },
+
+        // --- Soal Tambahan Ikhfa ---
+        { text: "مَنْ كَانَ", type: "ikhfa" },
+        { text: "عَنْ صَلَاتِهِمْ", type: "ikhfa" },
+        { text: "مَاءً ثَجَّاجًا", type: "ikhfa" },
+
+        // --- Soal Tambahan Iqlab ---
+        { text: "مِنْ بَعْدِ", type: "iqlab" },
+        { text: "أَنْبِئْهُمْ", type: "iqlab" },
+        { text: "سَمِيعٌ بَصِيرٌ", type: "iqlab" }
+    ];
+
+    let playerName = "";
+    let playerClass = "";
+    let score = 0;
+    let lives = 3;
+    let gameInterval;
+    let spawnInterval;
+    let timerInterval = null;
+    let startTime = 0;
+    let finalFormattedTime = "00:00:00";
+    let fallSpeed = 0.8;
+    let isGameRunning = false;
+
+    const playArea = document.getElementById('play-area');
+    const scoreElem = document.getElementById('score');
+    const livesElem = document.getElementById('lives');
+    const portals = document.querySelectorAll('.portal');
+
+    function validateAndStart() {
+        const nameInput = document.getElementById('player-name').value.trim();
+        const classSelect = document.getElementById('player-class').value;
+
+        if (!nameInput) {
+            alert('Harap masukkan Nama Lengkap!');
+            return;
+        }
+        if (!classSelect) {
+            alert('Harap pilih Kelas!');
+            return;
+        }
+
+        playerName = nameInput;
+        playerClass = classSelect;
+        startGame();
+    }
+
+    function startGame() {
+        score = 0;
+        lives = 3;
+        fallSpeed = 0.8;
+        isGameRunning = true;
+        
+        scoreElem.innerText = score;
+        updateLivesDisplay();
+        
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('game-over-screen').style.display = 'none';
+        
+        playArea.innerHTML = '';
+
+        clearInterval(gameInterval);
+        clearInterval(spawnInterval);
+
+        startTimer();
+
+        // Game loop (60 FPS)
+        gameInterval = setInterval(updateGame, 1000 / 60);
+        
+        // Spawn item baru setiap 3 detik
+        spawnInterval = setInterval(spawnItem, 3000);
+        spawnItem();
+    }
+
+    function startTimer() {
+        if (timerInterval) clearInterval(timerInterval);
+        startTime = Date.now();
+        
+        timerInterval = setInterval(() => {
+            const elapsed = Date.now() - startTime;
+            const minutes = Math.floor(elapsed / 60000);
+            const seconds = Math.floor((elapsed % 60000) / 1000);
+            const ms = Math.floor((elapsed % 1000) / 10);
+
+            const mStr = String(minutes).padStart(2, '0');
+            const sStr = String(seconds).padStart(2, '0');
+            const msStr = String(ms).padStart(2, '0');
+
+            finalFormattedTime = `${mStr}:${sStr}:${msStr}`;
+            document.getElementById('timer-display').innerText = finalFormattedTime;
+        }, 30);
+    }
+
+    function stopTimer() {
+        if (timerInterval) {
+            clearInterval(timerInterval);
+            timerInterval = null;
+        }
+    }
+
+    function updateLivesDisplay() {
+        livesElem.innerText = '❤️'.repeat(lives);
+    }
+
+    function spawnItem() {
+        if (!isGameRunning) return;
+
+        const randomQ = tajwidQuestions[Math.floor(Math.random() * tajwidQuestions.length)];
+        const item = document.createElement('div');
+        item.className = 'falling-item';
+        item.innerText = randomQ.text;
+        item.dataset.type = randomQ.type;
+
+        // Hitung posisi horizontal secara presisi sesuai ukuran layar gadget
+        item.style.visibility = 'hidden';
+        playArea.appendChild(item);
+        const itemWidth = item.offsetWidth || 150;
+        item.style.visibility = 'visible';
+
+        const maxX = Math.max(10, playArea.clientWidth - itemWidth - 10);
+        const randomX = Math.floor(Math.random() * maxX);
+        
+        item.style.left = randomX + 'px';
+        item.style.top = '-60px';
+
+        makeDraggable(item);
+    }
+
+    function updateGame() {
+        if (!isGameRunning) return;
+
+        const items = document.querySelectorAll('.falling-item');
+        const groundLimit = playArea.clientHeight - 110;
+
+        items.forEach(item => {
+            if (item.dataset.isDragging === "true") return;
+
+            let currentTop = parseFloat(item.style.top) || 0;
+            currentTop += fallSpeed;
+            item.style.top = currentTop + 'px';
+
+            if (currentTop > groundLimit) {
+                item.remove();
+                handleMiss();
+            }
+        });
+    }
+
+    function handleMiss() {
+        lives--;
+        updateLivesDisplay();
+        if (lives <= 0) {
+            endGame();
+        }
+    }
+
+    function endGame() {
+        isGameRunning = false;
+        stopTimer();
+        clearInterval(gameInterval);
+        clearInterval(spawnInterval);
+        
+        document.getElementById('summary-name').innerText = playerName;
+        document.getElementById('summary-class').innerText = playerClass;
+        document.getElementById('summary-time').innerText = finalFormattedTime;
+        document.getElementById('final-score').innerText = score;
+
+        document.getElementById('game-over-screen').style.display = 'flex';
+    }
+
+    /* PENGIRIMAN DATA OTOMATIS KE GOOGLE FORM */
+    function submitScore() {
+        const FORM_BASE_URL = "https://docs.google.com/forms/d/e/1FAIpQLSffM0CEPGpBGCM3tvzqj5wErGRuqJpCBrOdg7HB4tNlXhtLBw/viewform?usp=pp_url";
+
+        const ENTRY_NAMA  = "entry.1025760956";
+        const ENTRY_KELAS = "entry.1922239805";
+        const ENTRY_SKOR  = "entry.1247513221";
+        const ENTRY_WAKTU = "entry.1343036948";
+
+        const formUrl = `${FORM_BASE_URL}` +
+            `&${ENTRY_NAMA}=${encodeURIComponent(playerName)}` +
+            `&${ENTRY_KELAS}=${encodeURIComponent(playerClass)}` +
+            `&${ENTRY_SKOR}=${encodeURIComponent(score)}` +
+            `&${ENTRY_WAKTU}=${encodeURIComponent(finalFormattedTime)}`;
+
+        window.open(formUrl, '_blank');
+    }
+
+    function makeDraggable(element) {
+        let isDragging = false;
+        let offsetX = 0, offsetY = 0;
+
+        function onPointerDown(e) {
+            isDragging = true;
+            element.dataset.isDragging = "true";
+            
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            
+            const rect = element.getBoundingClientRect();
+            offsetX = clientX - rect.left;
+            offsetY = clientY - rect.top;
+
+            window.addEventListener('pointermove', onPointerMove);
+            window.addEventListener('pointerup', onPointerUp);
+        }
+
+        function onPointerMove(e) {
+            if (!isDragging) return;
+            
+            const containerRect = playArea.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+
+            let newX = clientX - containerRect.left - offsetX;
+            let newY = clientY - containerRect.top - offsetY;
+
+            element.style.left = newX + 'px';
+            element.style.top = newY + 'px';
+
+            checkPortalHover(clientX, clientY);
+        }
+
+        function onPointerUp(e) {
+            if (!isDragging) return;
+            isDragging = false;
+            element.dataset.isDragging = "false";
+
+            window.removeEventListener('pointermove', onPointerMove);
+            window.removeEventListener('pointerup', onPointerUp);
+
+            const clientX = e.changedTouches ? e.changedTouches[0].clientX : e.clientX;
+            const clientY = e.changedTouches ? e.changedTouches[0].clientY : e.clientY;
+
+            checkDrop(element, clientX, clientY);
+        }
+
+        element.addEventListener('pointerdown', onPointerDown);
+    }
+
+    function checkPortalHover(x, y) {
+        portals.forEach(portal => {
+            const rect = portal.getBoundingClientRect();
+            if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+                portal.classList.add('drag-over');
+            } else {
+                portal.classList.remove('drag-over');
+            }
+        });
+    }
+
+    function checkDrop(element, x, y) {
+        let droppedOnPortal = false;
+
+        portals.forEach(portal => {
+            portal.classList.remove('drag-over');
+            const rect = portal.getBoundingClientRect();
+
+            if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
+                droppedOnPortal = true;
+                const portalType = portal.dataset.type;
+                const itemType = element.dataset.type;
+
+                if (portalType === itemType) {
+                    score += 10;
+                    scoreElem.innerText = score;
+                    if (score % 50 === 0) fallSpeed += 0.2;
+                } else {
+                    handleMiss();
+                }
+                element.remove();
+            }
+        });
+
+        if (!droppedOnPortal) {
+            element.dataset.isDragging = "false";
+        }
+    }
+</script>
+</body>
+</html>
